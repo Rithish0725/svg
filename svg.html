@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SVG Drawing Pad</title>
+    <style>
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            background-color: #f0f0f0;
+            font-family: Arial, sans-serif;
+            overflow: hidden; /* Prevent scrolling while drawing */
+        }
+
+        /* The Main Container */
+        .drawing-container {
+            position: relative;
+            width: 800px;
+            height: 500px;
+            background-color: white;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        /* The SVG Drawing Board */
+        svg#drawingBoard {
+            width: 100%;
+            height: 100%;
+            border: 2px solid black; /* The border seen in video */
+            cursor: crosshair;
+            display: block;
+            /* touch-action: none prevents scrolling on touch devices */
+            touch-action: none; 
+        }
+
+        /* The Trash/Clear Button */
+        .clear-btn {
+            position: absolute;
+            bottom: 15px;
+            left: 15px;
+            background-color: #e0e0e0;
+            border: 2px solid #999;
+            border-radius: 4px;
+            width: 50px;
+            height: 50px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            user-select: none;
+        }
+
+        .clear-btn:hover {
+            background-color: #d0d0d0;
+        }
+
+        .clear-btn:active {
+            background-color: #bfbfbf;
+            transform: translateY(1px);
+        }
+
+        .clear-btn svg {
+            width: 30px;
+            height: 30px;
+            fill: #555;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="drawing-container">
+        <svg id="drawingBoard"></svg>
+        
+        <div class="clear-btn" id="clearBtn" title="Clear Board">
+            <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <path d="M3 6h18v2H3V6zm2 3h14v13H5V9zm3-5h6v2H8V4z"/>
+            </svg>
+        </div>
+    </div>
+
+    <script>
+        const svgBoard = document.getElementById('drawingBoard');
+        const clearBtn = document.getElementById('clearBtn');
+        let isDrawing = false;
+        let currentPolyline = null;
+
+        // Helper to get exact mouse coordinates relative to the SVG element
+        function getMousePosition(evt) {
+            const CTM = svgBoard.getScreenCTM();
+            return {
+                x: (evt.clientX - CTM.e) / CTM.a,
+                y: (evt.clientY - CTM.f) / CTM.d
+            };
+        }
+
+        // 1. Mouse Down: Start a new <polyline>
+        svgBoard.addEventListener('mousedown', (evt) => {
+            isDrawing = true;
+            
+            // Create a new SVG 'polyline' element
+            // We use createElementNS because SVG is an XML namespace
+            currentPolyline = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+            
+            // Set styles to match the video (black line, round joints)
+            currentPolyline.setAttribute('stroke', 'black');
+            currentPolyline.setAttribute('stroke-width', '4');
+            currentPolyline.setAttribute('fill', 'none');
+            currentPolyline.setAttribute('stroke-linecap', 'round');
+            currentPolyline.setAttribute('stroke-linejoin', 'round');
+
+            // Set the starting point
+            const pos = getMousePosition(evt);
+            currentPolyline.setAttribute('points', `${pos.x},${pos.y}`);
+
+            // Append it to the SVG board
+            svgBoard.appendChild(currentPolyline);
+        });
+
+        // 2. Mouse Move: Add points to the current <polyline>
+        svgBoard.addEventListener('mousemove', (evt) => {
+            if (!isDrawing || !currentPolyline) return;
+
+            const pos = getMousePosition(evt);
+            
+            // Get existing points and append the new coordinate
+            const currentPoints = currentPolyline.getAttribute('points');
+            currentPolyline.setAttribute('points', `${currentPoints} ${pos.x},${pos.y}`);
+        });
+
+        // 3. Mouse Up / Leave: Stop drawing
+        const stopDrawing = () => {
+            isDrawing = false;
+            currentPolyline = null;
+        };
+
+        svgBoard.addEventListener('mouseup', stopDrawing);
+        svgBoard.addEventListener('mouseleave', stopDrawing);
+
+        // 4. Trash Button: Clear all children of the SVG
+        clearBtn.addEventListener('click', () => {
+            // Keep the SVG tag, but remove all lines inside it
+            while (svgBoard.firstChild) {
+                svgBoard.removeChild(svgBoard.firstChild);
+            }
+        });
+    </script>
+</body>
+</html>
